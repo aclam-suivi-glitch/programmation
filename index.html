@@ -128,6 +128,11 @@ label.l{display:block;font-size:12px;font-weight:800;color:var(--mut);text-trans
 .bar .tr{flex:1;height:12px;background:#eef0f3;border-radius:6px;overflow:hidden}
 .bar .tr i{display:block;height:100%;border-radius:6px}
 .bar b{width:26px;text-align:right}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.pchip{padding:7px 11px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-size:13px;font-weight:600}
+.pchip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.pchip.zero{color:var(--mut);border-style:dashed}
+.pchip.on.zero{color:#fff;border-style:solid}
 .prof{background:#fff;border-radius:14px;padding:16px;margin-top:10px}
 </style>
 </head>
@@ -359,10 +364,32 @@ function vueSemaine() {
   $('wNow').textContent = S.parcours ? '↩ Cette semaine' : 'Autres semaines ›';
   $('wLab').style.textAlign = S.parcours ? 'center' : 'left';
   const filtre = c => (S.cat === 'Tout' || c.c === S.cat) && c.d >= L && c.d <= D;
-  const crs = CR().filter(filtre), evs = S.data.evenements.filter(filtre);
+  const tous = CR().filter(filtre);
+  let crs = tous, evs = S.data.evenements.filter(filtre), panneau = '';
+  if (S.user.admin) {
+    // Admin : qui est positionné cette semaine (sur la catégorie affichée)
+    const actifs = tous.filter(c => !c.x), nb = {};
+    actifs.forEach(c => { if (c.r) nb[c.r] = (nb[c.r] || 0) + 1; });
+    const libres = actifs.filter(c => !c.r).length;
+    const noms = [...new Set(S.data.encadrants.concat(Object.keys(nb)))].sort((a, b) => (nb[b] || 0) - (nb[a] || 0) || a.localeCompare(b));
+    if (S.qui && S.qui !== '__libre' && noms.indexOf(S.qui) < 0) S.qui = '';
+    const opt = (v, lab) => '<option value="' + esc(v) + '"' + (S.qui === v ? ' selected' : '') + '>' + esc(lab) + '</option>';
+    panneau = '<div style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><label for="selQui" style="font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap">👥 Voir</label>'
+      + '<select id="selQui" style="padding:9px 10px;font-size:14px;font-weight:600">'
+      + opt('', 'Tout le monde (' + actifs.length + ' ateliers)')
+      + opt('__libre', '🟥 À pourvoir (' + libres + ')')
+      + noms.map(n => opt(n, n + ' · ' + (nb[n] || 0) + (nb[n] ? ' atelier' + (nb[n] > 1 ? 's' : '') : ' — positionné nulle part'))).join('')
+      + '</select></div>';
+    if (S.qui) {
+      crs = S.qui === '__libre' ? tous.filter(c => !c.r && !c.x) : tous.filter(c => c.r === S.qui);
+      evs = [];
+      panneau += '<div class="info"><b>' + (S.qui === '__libre' ? 'Ateliers sans responsable' : 'Ateliers de ' + esc(S.qui)) + ' : ' + crs.length + '</b> · semaine ' + isoSem(L)
+        + (S.cat !== 'Tout' ? ' · ' + S.cat : ' · toutes catégories') + (crs.length ? '' : (S.qui === '__libre' ? ' · tout est couvert' : ' · positionné nulle part')) + '</div>';
+    }
+  }
   const jours = [...new Set(crs.map(c => c.d).concat(evs.map(e => e.d)))].sort();
-  let h = '';
-  if (!jours.length) h = '<div class="empty">Rien de programmé cette semaine' + (S.cat !== 'Tout' ? ' en ' + S.cat : '') + '.</div>';
+  let h = panneau;
+  if (!jours.length) h += S.qui ? '' : '<div class="empty">Rien de programmé cette semaine' + (S.cat !== 'Tout' ? ' en ' + S.cat : '') + '.</div>';
   else h += '<div class="legend"><span><i style="background:var(--redbg);border:1.5px dashed #f0a8a0"></i>à pourvoir</span><span><i style="background:var(--navy)"></i>moi</span><span><i style="background:var(--greenbg)"></i>pris</span></div>';
   jours.forEach(d => {
     h += '<div class="day">' + jourLong(d) + (d === auj() ? '<span class="tod">AUJOURD\'HUI</span>' : '') + '</div>';
@@ -372,16 +399,17 @@ function vueSemaine() {
     Object.keys(parGroupe).sort((a, b) => CATS.indexOf(a.split('|')[0]) - CATS.indexOf(b.split('|')[0]) || a.localeCompare(b)).forEach(k => {
       const l = parGroupe[k], c0 = l[0], vides = l.filter(c => !c.r && !c.x).length;
       h += '<div class="card"><div class="ch">' + catTag(c0.c) + '<span class="t">' + esc(groupeTitre(c0)) + '</span><span class="h">' + esc(c0.h) + '</span>'
-        + (c0.x ? '' : '<span class="cnt' + (vides ? '' : ' ok') + '">' + (vides ? vides + ' à pourvoir' : '✓ complet') + '</span>') + '</div>';
+        + (c0.x || S.qui ? '' : '<span class="cnt' + (vides ? '' : ' ok') + '">' + (vides ? vides + ' à pourvoir' : '✓ complet') + '</span>') + '</div>';
       l.forEach(c => { h += ligne(c, false); });
       h += '</div>';
     });
   });
-  if (!S.parcours) {
+  if (!S.parcours && !S.qui) {
     const n = CR().filter(c => estMoi(c) && !c.x && c.d >= auj() && c.d <= plusJ(auj(), 21)).length;
     h = '<button class="info" id="goPrep" style="display:block;width:100%;text-align:left;font-weight:700">📋 Mes séances à préparer : ' + n + ' ↓</button>' + h + sectionAPreparer();
   }
   $('main').innerHTML = h; lier();
+  if ($('selQui')) $('selQui').onchange = () => { S.qui = $('selQui').value; rendre(); };
 }
 
 /* Sous la semaine en cours : mes prochaines séances (3 semaines), toutes catégories */
