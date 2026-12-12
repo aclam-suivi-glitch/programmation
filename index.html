@@ -163,7 +163,7 @@ label.l{display:block;font-size:12px;font-weight:800;color:var(--mut);text-trans
 
 <script>
 /* ====== RÉGLAGE : colle ici l'URL de l'appli web Apps Script (se termine par /exec) ====== */
-const API = 'https://script.google.com/macros/s/AKfycbwWrezx259fxJJiyF0pORlapwUEVFhf2JWZju1FPk8aTVeuI3izmUH-4-QO9DlJ4FPcGw/exec';
+const API = 'COLLE_ICI_L_URL_DE_L_APPLI_WEB';
 /* ========================================================================================= */
 
 const CATS = ['U10', 'U12', 'U14', 'U16', 'SSS'];
@@ -405,13 +405,25 @@ function vueMes() {
   const mes = CR().filter(estMoi).sort(tri);
   const todo = mes.filter(aCompleter), avenir = mes.filter(c => c.d >= auj() && !c.x), passees = mes.filter(c => c.d < auj() && c.s).reverse().slice(0, 15);
   let h = '';
-  const abs = (S.data.absences || []).filter(a => a.n === S.user.nom && a.au >= auj());
-  abs.forEach(a => { h += '<div class="info">🚫 Absence déclarée du ' + jourCourt(a.du) + ' au ' + jourCourt(a.au) + (a.m ? ' · ' + esc(a.m) : '') + '</div>'; });
   if (todo.length) h += '<div class="sec">À compléter <span class="badge">' + todo.length + '</span></div><div class="info">Après la séance : touche l\'atelier, choisis Fait / Modifié / Pas fait et ajoute une remarque.</div>' + listeParDate(todo);
   h += '<div class="sec">À venir · ' + avenir.length + '</div>';
   h += avenir.length ? listeParDate(avenir) : '<div class="empty">Aucun atelier à venir.<br>Va dans « À pourvoir » pour te positionner.</div>';
   if (passees.length) h += '<div class="sec">Dernières séances faites</div>' + listeParDate(passees.reverse());
+  // Absences
+  const abs = (S.data.absences || []).filter(a => a.n === S.user.nom && a.au >= auj()).sort((a, b) => a.du.localeCompare(b.du));
+  h += '<div class="sec" id="secAbs">🚫 Mes absences</div><div class="card">'
+    + (abs.length ? abs.map(a => '<div class="row" style="cursor:default"><div class="at"><div class="th">'
+      + (a.du === a.au ? jourLong(a.du) : 'Du ' + jourCourt(a.du) + ' au ' + jourCourt(a.au)) + '</div><div class="a">' + esc(a.m || 'Absence') + '</div></div>'
+      + '<button class="resp off" data-l="' + a.l + '">Annuler</button></div>').join('')
+    : '<div class="row" style="cursor:default"><div class="at"><div class="a">Aucune absence déclarée</div></div></div>')
+    + '</div><button class="btn p" id="bAbs">+ Déclarer une absence</button>';
   $('main').innerHTML = h; lier();
+  $('bAbs').onclick = formAbsence;
+  $('main').querySelectorAll('button[data-l]').forEach(b => b.onclick = async () => {
+    if (!confirm('Annuler cette absence ? Tes ateliers libérés ne reviennent pas automatiquement : repositionne-toi si besoin.')) return;
+    try { await api('supprAbsence', { ligne: b.dataset.l }); S.data.absences = S.data.absences.filter(a => String(a.l) !== b.dataset.l); store.set('cache', S.data); rendre(); toast('Absence annulée.'); suivre(); }
+    catch (e) { toast(e.message, true); }
+  });
 }
 
 function vuePourvoir() {
@@ -461,7 +473,7 @@ async function ouvrir(id) {
         + '<label class="l">Remarque</label><textarea id="aRem" placeholder="Ce qui a marché, problème, à retenir pour la prochaine fois…">' + esc(c.k) + '</textarea>'
         + '<button class="btn p" id="aSt">Enregistrer</button>';
     } else if (estMoi(c)) {
-      h += '<div class="info">Le statut et la remarque se remplissent après la séance, à partir du ' + jourCourt(c.d) + '.</div>';
+      h += '<div class="info">Le statut et la remarque se remplissent après la séance, à partir du ' + jourLong(c.d).toLowerCase() + '.</div>';
     }
   }
   h += '<button class="btn g" id="aFermer">Fermer</button>';
@@ -525,12 +537,54 @@ async function action(c, act, extra, ok, nouveauResp, maj) {
   S.busy = false;
 }
 
+/* ---------- Déclarer une absence ---------- */
+function formAbsence() {
+  S.ouvert = null;
+  const motifs = ['Congés', 'Maladie', 'Formation', 'Compétition', 'Raison perso', 'Autre'];
+  $('sheet').innerHTML = '<div class="grab"></div><h2>Déclarer une absence</h2><div class="meta">Tes ateliers pendant l\'absence seront libérés et repasseront en « À pourvoir ».</div>'
+    + '<div style="display:flex;gap:10px"><div style="flex:1"><label class="l" for="abDu">Du</label><input type="date" id="abDu" min="' + auj() + '" value="' + auj() + '"></div>'
+    + '<div style="flex:1"><label class="l" for="abAu">Au (inclus)</label><input type="date" id="abAu" min="' + auj() + '" value="' + auj() + '"></div></div>'
+    + '<label class="l" for="abMotif">Motif</label><select id="abMotif">' + motifs.map(m => '<option>' + m + '</option>').join('') + '</select>'
+    + '<input id="abAutre" class="hidden" style="margin-top:8px" maxlength="60" placeholder="Précise le motif">'
+    + '<div id="abImpact"></div>'
+    + '<button class="btn p" id="abGo">Déclarer l\'absence</button><button class="btn g" onclick="fermer()">Annuler</button>';
+  $('ov').classList.remove('hidden');
+  const maj = () => {
+    if ($('abAu').value < $('abDu').value) $('abAu').value = $('abDu').value;
+    $('abAu').min = $('abDu').value || auj();
+    const du = $('abDu').value, au = $('abAu').value;
+    const l = CR().filter(c => estMoi(c) && !c.x && c.d >= du && c.d <= au && c.d >= auj()).sort(tri);
+    $('abImpact').innerHTML = l.length
+      ? '<div class="info" style="background:var(--redbg);color:#7a1d14">⚠ Tu es inscrit sur <b>' + l.length + ' atelier' + (l.length > 1 ? 's' : '') + '</b> pendant cette période. Ils seront libérés :<br>'
+        + l.map(c => '• ' + jourCourt(c.d) + ' · ' + c.c + ' · ' + esc(c.a)).join('<br>') + '</div>'
+      : '<div class="info">Tu n\'es inscrit sur aucun atelier pendant cette période.</div>';
+  };
+  $('abDu').onchange = maj; $('abAu').onchange = maj;
+  $('abMotif').onchange = () => $('abAutre').classList.toggle('hidden', $('abMotif').value !== 'Autre');
+  maj();
+  $('abGo').onclick = async () => {
+    const du = $('abDu').value, au = $('abAu').value;
+    if (!du || !au) return toast('Choisis les dates.', true);
+    const motif = $('abMotif').value === 'Autre' ? ($('abAutre').value.trim() || 'Autre') : $('abMotif').value;
+    $('abGo').disabled = true;
+    try {
+      const j = await api('absence', { du, au, motif });
+      (j.liberes || []).forEach(id => { const c = trouver(id); if (c) c.r = ''; });
+      S.data.absences = (S.data.absences || []).concat([{ n: S.user.nom, du, au, m: motif, l: 0 }]);
+      store.set('cache', S.data);
+      fermer(); rendre();
+      toast('Absence enregistrée' + (j.liberes && j.liberes.length ? ' · ' + j.liberes.length + ' atelier(s) libéré(s)' : '') + '. Préviens aussi Mariane.');
+      suivre();
+    } catch (e) { toast(e.message, true); $('abGo').disabled = false; }
+  };
+}
+
 /* ---------- Profil ---------- */
 $('bProfil').onclick = () => {
   S.ouvert = null;
   $('sheet').innerHTML = '<div class="grab"></div><h2>' + esc(S.user.nom) + '</h2><div class="meta">' + (S.user.admin ? 'Admin · accès complet aux créneaux' : 'Encadrant')
     + '</div><div class="prof"><b>Ce que tu peux faire ici</b><br>• te positionner sur un atelier libre<br>• te retirer d\'un de tes ateliers à venir<br>• remplir statut et remarque après tes séances<br><br>'
-    + 'Les séances (thèmes, contenus) se modifient seulement par Cédric et Mariane, dans le fichier.<br><br>Absence : à déclarer dans l\'onglet Absences du fichier, ou à Cédric.</div>'
+    + 'Les séances (thèmes, contenus) se modifient seulement par Cédric et Mariane, dans le fichier.<br><br>Absence : « Mes séances » › « Déclarer une absence », et préviens Mariane.</div>'
     + (S.user.admin ? '<button class="btn p" id="pCodes">🔑 Codes des encadrants</button>' : '')
     + '<button class="btn r" id="pOut">Se déconnecter</button><button class="btn g" onclick="fermer()">Fermer</button>';
   $('ov').classList.remove('hidden'); $('pOut').onclick = deconnexion;
