@@ -153,7 +153,7 @@ label.l{display:block;font-size:12px;font-weight:800;color:var(--mut);text-trans
   </header>
   <main id="main"><div style="padding:60px"><div class="spin d"></div></div></main>
   <nav>
-    <button data-v="semaine" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Semaine</button>
+    <button data-v="semaine" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Accueil</button>
     <button data-v="mes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h9"/></svg>Mes séances<span class="nb hidden" id="nbMes"></span></button>
     <button data-v="pourvoir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>À pourvoir<span class="nb hidden" id="nbPv"></span></button>
   </nav>
@@ -335,18 +335,22 @@ function chipsCat(actif, fn) {
 }
 
 function vueSemaine() {
-  $('hTitre').firstChild.textContent = 'Semaine';
+  if (!S.parcours) S.lundi = lundiDe(auj());               // accueil = toujours la semaine en cours
+  $('hTitre').firstChild.textContent = S.parcours ? 'Calendrier' : 'Cette semaine';
   $('hSous').textContent = S.user.nom + (S.user.admin ? ' · admin' : '');
   $('cats').classList.remove('hidden'); $('wnav').classList.remove('hidden');
   chipsCat(S.cat, c => { S.cat = c; store.set('cat', c); rendre(); });
   const L = S.lundi, D = plusJ(L, 6);
   $('wLab').innerHTML = 'Semaine ' + isoSem(L) + '<small>du ' + jourCourt(L) + ' au ' + jourCourt(D) + '</small>';
-  $('wNow').classList.toggle('hidden', L === lundiDe(auj()));
+  $('wPrev').classList.toggle('hidden', !S.parcours); $('wNext').classList.toggle('hidden', !S.parcours);
+  $('wNow').textContent = S.parcours ? '↩ Cette semaine' : 'Autres semaines ›';
+  $('wLab').style.textAlign = S.parcours ? 'center' : 'left';
   const filtre = c => (S.cat === 'Tout' || c.c === S.cat) && c.d >= L && c.d <= D;
   const crs = CR().filter(filtre), evs = S.data.evenements.filter(filtre);
   const jours = [...new Set(crs.map(c => c.d).concat(evs.map(e => e.d)))].sort();
-  if (!jours.length) { $('main').innerHTML = '<div class="empty">Rien de programmé cette semaine' + (S.cat !== 'Tout' ? ' en ' + S.cat : '') + '.</div>'; return; }
-  let h = '<div class="legend"><span><i style="background:var(--redbg);border:1.5px dashed #f0a8a0"></i>à pourvoir</span><span><i style="background:var(--navy)"></i>moi</span><span><i style="background:var(--greenbg)"></i>pris</span></div>';
+  let h = '';
+  if (!jours.length) h = '<div class="empty">Rien de programmé cette semaine' + (S.cat !== 'Tout' ? ' en ' + S.cat : '') + '.</div>';
+  else h += '<div class="legend"><span><i style="background:var(--redbg);border:1.5px dashed #f0a8a0"></i>à pourvoir</span><span><i style="background:var(--navy)"></i>moi</span><span><i style="background:var(--greenbg)"></i>pris</span></div>';
   jours.forEach(d => {
     h += '<div class="day">' + jourLong(d) + (d === auj() ? '<span class="tod">AUJOURD\'HUI</span>' : '') + '</div>';
     evs.filter(e => e.d === d).forEach(e => { h += '<div class="ev ' + e.ty + '">' + catTag(e.c) + '<div><b>' + esc(e.ty) + '</b><br>' + esc(e.t) + '</div></div>'; });
@@ -360,7 +364,20 @@ function vueSemaine() {
       h += '</div>';
     });
   });
+  if (!S.parcours) {
+    const n = CR().filter(c => estMoi(c) && !c.x && c.d >= auj() && c.d <= plusJ(auj(), 21)).length;
+    h = '<button class="info" id="goPrep" style="display:block;width:100%;text-align:left;font-weight:700">📋 Mes séances à préparer : ' + n + ' ↓</button>' + h + sectionAPreparer();
+  }
   $('main').innerHTML = h; lier();
+}
+
+/* Sous la semaine en cours : mes prochaines séances (3 semaines), toutes catégories */
+function sectionAPreparer() {
+  const lim = plusJ(auj(), 21);
+  const l = CR().filter(c => estMoi(c) && !c.x && c.d >= auj() && c.d <= lim).sort(tri);
+  let h = '<div class="sec" id="prep" style="margin-top:26px;scroll-margin-top:190px">📋 Mes séances à préparer' + (l.length ? ' <span class="badge" style="background:var(--navy)">' + l.length + '</span>' : '') + '</div>';
+  if (!l.length) return h + '<div class="info">Tu n\'es positionné sur aucun atelier dans les 3 prochaines semaines. Touche un « + Je prends » ou va dans « À pourvoir ».</div>';
+  return h + '<div class="info">Touche un atelier pour lire son contenu et préparer ta séance.</div>' + listeParDate(l);
 }
 
 function ligne(c, avecDate) {
@@ -411,6 +428,7 @@ function vuePourvoir() {
 
 function lier() {
   $('main').querySelectorAll('.row').forEach(b => b.onclick = () => ouvrir(b.dataset.id));
+  if ($('goPrep')) $('goPrep').onclick = () => $('prep').scrollIntoView({ behavior: 'smooth' });
 }
 
 /* ---------- Détail d'un créneau ---------- */
@@ -530,15 +548,19 @@ async function codes() {
 }
 
 /* ---------- Navigation ---------- */
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { S.vue = b.dataset.v; window.scrollTo(0, 0); rendre(); });
-$('wPrev').onclick = () => { S.lundi = plusJ(S.lundi, -7); rendre(); window.scrollTo(0, 0); };
-$('wNext').onclick = () => { S.lundi = plusJ(S.lundi, 7); rendre(); window.scrollTo(0, 0); };
-$('wNow').onclick = () => { S.lundi = lundiDe(auj()); rendre(); };
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { if (b.dataset.v === 'semaine') S.parcours = false; S.vue = b.dataset.v; window.scrollTo(0, 0); rendre(); });
+$('wPrev').onclick = () => { S.parcours = true; S.lundi = plusJ(S.lundi, -7); rendre(); window.scrollTo(0, 0); };
+$('wNext').onclick = () => { S.parcours = true; S.lundi = plusJ(S.lundi, 7); rendre(); window.scrollTo(0, 0); };
+$('wNow').onclick = () => {
+  if (S.parcours) { S.parcours = false; }                 // retour à l'accueil
+  else { S.parcours = true; S.lundi = plusJ(lundiDe(auj()), 7); }   // ouvre directement la semaine suivante
+  rendre(); window.scrollTo(0, 0);
+};
 $('bRefresh').onclick = () => { toast('Mise à jour…'); charger(); };
 let tx = null;
 $('main').addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
 $('main').addEventListener('touchend', e => {
-  if (S.vue !== 'semaine' || tx == null) return;
+  if (S.vue !== 'semaine' || !S.parcours || tx == null) return;
   const dx = e.changedTouches[0].clientX - tx; tx = null;
   if (Math.abs(dx) > 90) (dx < 0 ? $('wNext') : $('wPrev')).click();
 }, { passive: true });
