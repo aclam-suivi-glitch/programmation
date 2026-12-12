@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Programmation ACLAM</title>
+<meta name="theme-color" content="#16286e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prog ACLAM">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--navy:#16286e;--navy2:#24399a;--bg:#f2f4f9;--card:#fff;--txt:#1b2230;--mut:#6b7385;--line:#e3e7ef;
+  --red:#d93a2b;--redbg:#fdecea;--green:#1f8a55;--greenbg:#e6f4ec;--orange:#e68a1f;--yel:#fff4d6;
+  --U10:#4f9a3c;--U12:#2f7f8c;--U14:#2f67d0;--U16:#d9761a;--SSS:#7b62c4;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.hidden{display:none!important}
+/* en-tête */
+header{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:calc(10px + var(--safe-t)) 14px 10px}
+.hrow{display:flex;align-items:center;gap:10px}
+.logo{font-weight:800;letter-spacing:.5px;font-size:17px;flex:1}
+.logo small{display:block;font-weight:500;font-size:12px;opacity:.75;letter-spacing:0}
+.ib{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.12);display:grid;place-items:center}
+.ib svg{width:20px;height:20px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);font-weight:600;font-size:13px}
+.chip.on{background:#fff;color:var(--navy)}
+.wnav{display:flex;align-items:center;gap:8px;margin-top:10px}
+.wnav .lab{flex:1;text-align:center;font-weight:700}
+.wnav .lab small{display:block;font-weight:500;opacity:.8;font-size:12px}
+.wnav .now{font-size:12px;padding:5px 10px;border-radius:8px;background:var(--orange);font-weight:700}
+main{padding:12px 12px calc(84px + var(--safe-b))}
+/* jours et cartes */
+.day{margin:16px 2px 8px;font-weight:800;font-size:16px;display:flex;align-items:baseline;gap:8px}
+.day .tod{font-size:11px;background:var(--orange);color:#fff;padding:2px 7px;border-radius:6px}
+.ev{border-radius:12px;padding:9px 12px;margin:6px 0;font-size:14px;display:flex;gap:8px;align-items:center}
+.ev.Compétition{background:#e9eefc;color:var(--navy)}
+.ev.Vacances{background:#eef0f3;color:var(--mut)}
+.ev.Annulée{background:var(--redbg);color:var(--red)}
+.ev b{font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.card{background:var(--card);border-radius:14px;margin:8px 0;box-shadow:0 1px 2px rgba(20,30,60,.06);overflow:hidden}
+.ch{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.cat{font-size:11px;font-weight:800;color:#fff;border-radius:6px;padding:2px 7px}
+.ch .t{font-weight:700;flex:1}
+.ch .h{color:var(--mut);font-size:13px}
+.ch .cnt{font-size:12px;font-weight:700;color:var(--red)}
+.ch .cnt.ok{color:var(--green)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.row:last-child{border-bottom:0}
+.row:active{background:#f6f7fb}
+.row .at{flex:1;min-width:0}
+.row .at .a{font-size:12px;color:var(--mut);font-weight:600}
+.row .at .th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.resp{flex:0 0 auto;min-width:86px;text-align:center;border-radius:9px;padding:7px 9px;font-weight:700;font-size:13px}
+.resp.vide{background:var(--redbg);color:var(--red);border:1.5px dashed #f0a8a0}
+.resp.pris{background:var(--greenbg);color:var(--green)}
+.resp.moi{background:var(--navy);color:#fff}
+.resp.off{background:#eef0f3;color:var(--mut);font-weight:600}
+.row.annul .th{text-decoration:line-through;color:var(--mut)}
+.st{font-size:11px;font-weight:700;margin-top:2px}
+.st.Fait{color:var(--green)}.st.Modifié{color:var(--orange)}.st.Pas{color:var(--red)}.st.miss{color:var(--red)}
+.empty{text-align:center;color:var(--mut);padding:40px 20px}
+.sec{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin:18px 4px 6px;display:flex;align-items:center;gap:8px}
+.badge{background:var(--red);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px;letter-spacing:0}
+.info{background:var(--yel);border-radius:12px;padding:10px 12px;font-size:13px;margin:8px 0}
+/* barre du bas */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + var(--safe-b))}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mut);padding:4px 0;position:relative}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--navy)}
+nav .nb{position:absolute;top:0;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:999px;font-size:10px;min-width:17px;padding:1px 5px}
+/* fenêtre détail */
+.ov{position:fixed;inset:0;background:rgba(10,15,35,.45);z-index:50;display:flex;align-items:flex-end}
+.sheet{background:#fff;width:100%;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:8px 16px calc(18px + var(--safe-b));animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.grab{width:40px;height:5px;border-radius:9px;background:#d6dae3;margin:4px auto 10px}
+.sheet h2{margin:4px 0 2px;font-size:19px}
+.meta{color:var(--mut);font-size:13px;margin-bottom:10px}
+.cont{white-space:pre-wrap;background:#f6f7fb;border-radius:12px;padding:12px;font-size:14px;margin:10px 0;max-height:34vh;overflow:auto}
+.cont .lbl{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;display:block;margin-bottom:4px}
+.btn{display:block;width:100%;padding:13px;border-radius:12px;font-weight:700;font-size:15px;margin-top:8px;text-align:center}
+.btn.p{background:var(--navy);color:#fff}
+.btn.r{background:var(--redbg);color:var(--red)}
+.btn.g{background:#eef0f3}
+.btn:disabled{opacity:.5}
+.seg{display:flex;gap:6px;margin:8px 0}
+.seg button{flex:1;padding:11px 4px;border-radius:10px;background:#eef0f3;font-weight:700;font-size:14px}
+.seg button.on.Fait{background:var(--green);color:#fff}
+.seg button.on.Modifié{background:var(--orange);color:#fff}
+.seg button.on.Pas{background:var(--red);color:#fff}
+textarea,select,input{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--txt)}
+textarea{min-height:84px;resize:vertical}
+label.l{display:block;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;margin:14px 0 4px}
+/* connexion */
+.login{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:30px 24px;background:var(--navy);color:#fff}
+.login h1{font-size:28px;margin:0 0 4px}
+.login p{opacity:.8;margin:0 0 26px}
+.login label.l{color:rgba(255,255,255,.75)}
+.login input,.login select{border:0;font-size:17px;padding:14px}
+.login input.code{letter-spacing:6px;font-weight:800;text-align:center;font-size:22px}
+.login .btn.p{background:var(--orange);margin-top:22px;font-size:17px}
+.err{color:#ffd3cd;margin-top:12px;min-height:20px;font-weight:600}
+.toast{position:fixed;left:50%;top:calc(64px + var(--safe-t));transform:translateX(-50%);background:#111a3a;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;z-index:80;max-width:90vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast.bad{background:var(--red)}
+.spin{width:22px;height:22px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp 0.8s linear infinite;margin:auto}
+.spin.d{border-color:#d6dae3;border-top-color:var(--navy)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:4px 2px 0}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend i{width:12px;height:12px;border-radius:4px;display:inline-block}
+.row.flash{animation:fl 2.2s ease-out}
+@keyframes fl{0%,30%{background:#fff1c9}100%{background:transparent}}
+.live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4cd37a;margin-left:6px;vertical-align:middle;box-shadow:0 0 0 0 rgba(76,211,122,.6);animation:pl 2s infinite}
+.live.off{background:#aab;animation:none}
+@keyframes pl{70%{box-shadow:0 0 0 7px rgba(76,211,122,0)}}
+.prof{background:#fff;border-radius:14px;padding:16px;margin-top:10px}
+</style>
+</head>
+<body>
+
+<!-- ===== Connexion ===== -->
+<section id="vLogin" class="login hidden">
+  <h1>Programmation<br>ACLAM</h1>
+  <p>Séances jeunes 2026-2027</p>
+  <label class="l" for="lNom">Ton prénom</label>
+  <select id="lNom"><option value="">Chargement…</option></select>
+  <label class="l" for="lCode">Ton code perso</label>
+  <input id="lCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="••••••">
+  <button id="lGo" class="btn p">Entrer</button>
+  <div id="lErr" class="err"></div>
+</section>
+
+<!-- ===== Appli ===== -->
+<section id="vApp" class="hidden">
+  <header>
+    <div class="hrow">
+      <div class="logo" id="hTitre">Semaine<small><span id="hSous"></span><span class="live" id="live" title="Mise à jour automatique"></span></small></div>
+      <button class="ib" id="bRefresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+      <button class="ib" id="bProfil" aria-label="Profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+    </div>
+    <div class="chips" id="cats"></div>
+    <div class="wnav" id="wnav">
+      <button class="ib" id="wPrev" aria-label="Semaine précédente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="lab" id="wLab"></div>
+      <button class="now" id="wNow">Aujourd'hui</button>
+      <button class="ib" id="wNext" aria-label="Semaine suivante"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </header>
+  <main id="main"><div style="padding:60px"><div class="spin d"></div></div></main>
+  <nav>
+    <button data-v="semaine" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Semaine</button>
+    <button data-v="mes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h9"/></svg>Mes séances<span class="nb hidden" id="nbMes"></span></button>
+    <button data-v="pourvoir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>À pourvoir<span class="nb hidden" id="nbPv"></span></button>
+  </nav>
+</section>
+
+<div id="ov" class="ov hidden"><div class="sheet" id="sheet"></div></div>
+
+<script>
+/* ====== RÉGLAGE : colle ici l'URL de l'appli web Apps Script (se termine par /exec) ====== */
+const API = 'COLLE_ICI_L_URL_DE_L_APPLI_WEB';
+/* ========================================================================================= */
+
+const CATS = ['U10', 'U12', 'U14', 'U16', 'SSS'];
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('progaclam_' + k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('progaclam_' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('progaclam_' + k); } catch (e) {} }
+};
+
+const S = {
+  user: store.get('user'), data: null, vue: 'semaine',
+  cat: store.get('cat') || 'Tout', lundi: null, catPv: 'Tout', busy: false
+};
+
+/* ---------- API ---------- */
+async function api(action, extra) {
+  if (!/^https:\/\/script\.google/.test(API)) throw new Error('Appli pas encore reliée au fichier (URL de l\'API manquante).');
+  const body = Object.assign({ action }, S.user || {}, extra || {});
+  let r;
+  try {
+    r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  } catch (e) { throw new Error('Pas de connexion. Vérifie ton réseau.'); }
+  const j = await r.json().catch(() => ({ ok: false, err: 'Réponse illisible du serveur.' }));
+  if (!j.ok) { const e = new Error(j.err || 'Erreur'); e.auth = j.auth; throw e; }
+  return j;
+}
+
+/* ---------- Dates ---------- */
+const P = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const F = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const lundiDe = s => { const d = P(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return F(d); };
+const plusJ = (s, n) => { const d = P(s); d.setDate(d.getDate() + n); return F(d); };
+const isoSem = s => { const d = P(s); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7); const a = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - a) / 864e5 - 3 + (a.getDay() + 6) % 7) / 7); };
+const jourLong = s => { const d = P(s); return JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + ' ' + d.getDate() + ' ' + MOIS[d.getMonth()]; };
+const MCOURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const jourCourt = s => { const d = P(s); return d.getDate() + ' ' + MCOURT[d.getMonth()]; };
+const auj = () => (S.data && S.data.aujourdhui) || F(new Date());
+const heures = h => { const m = /^(\d+)h(\d*)-(\d+)h(\d*)$/.exec(h || ''); return m ? [+m[1] + (+m[2] || 0) / 60, +m[3] + (+m[4] || 0) / 60] : null; };
+
+/* ---------- Toast ---------- */
+let tT;
+function toast(msg, bad) {
+  let t = document.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); document.body.appendChild(t); }
+  t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(tT); tT = setTimeout(() => t.style.display = 'none', bad ? 4000 : 2400);
+}
+
+/* ---------- Connexion ---------- */
+async function ecranLogin() {
+  $('vApp').classList.add('hidden'); $('vLogin').classList.remove('hidden');
+  try {
+    const j = await api('noms');
+    $('lNom').innerHTML = '<option value="">Choisis…</option>' + j.noms.map(n => '<option>' + esc(n) + '</option>').join('');
+    const last = store.get('dernierNom'); if (last) $('lNom').value = last;
+  } catch (e) { $('lNom').innerHTML = '<option value="">—</option>'; $('lErr').textContent = e.message; }
+}
+$('lGo').onclick = async () => {
+  const nom = $('lNom').value, code = $('lCode').value.trim();
+  if (!nom || !code) { $('lErr').textContent = 'Choisis ton prénom et tape ton code.'; return; }
+  $('lGo').disabled = true; $('lErr').textContent = '';
+  try {
+    S.user = { nom, code };
+    const j = await api('login');
+    S.user.admin = j.admin; store.set('user', S.user); store.set('dernierNom', nom);
+    $('lCode').value = ''; demarrer();
+  } catch (e) { S.user = null; $('lErr').textContent = e.message; }
+  $('lGo').disabled = false;
+};
+$('lCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('lGo').click(); });
+
+function deconnexion() { store.del('user'); S.user = null; S.data = null; fermer(); ecranLogin(); }
+
+/* ---------- Données ---------- */
+async function charger(silence) {
+  try {
+    const j = await api('donnees');
+    appliquer(j, !!S.data);
+  } catch (e) {
+    if (e.auth) { toast(e.message, true); deconnexion(); return; }
+    if (!silence) toast(e.message, true);
+    if (!S.data) $('main').innerHTML = '<div class="empty">' + esc(e.message) + '<br><br><button class="btn p" onclick="charger()">Réessayer</button></div>';
+  }
+}
+/* ---------- Temps réel : on regarde toutes les 15 s si quelqu'un a bougé ---------- */
+function appliquer(j, annoncer) {
+  const avant = {};
+  if (S.data) S.data.creneaux.forEach(c => { avant[c.id] = c.r; });
+  const changes = annoncer ? j.creneaux.filter(c => c.id in avant && avant[c.id] !== c.r) : [];
+  S.data = j; S.user.admin = j.admin; store.set('cache', j);
+  if (!S.lundi) S.lundi = lundiDe(j.aujourdhui);
+  rendre();
+  if (!changes.length) return;
+  changes.forEach(c => { const el = document.querySelector('.row[data-id="' + c.id.replace(/"/g, '') + '"]'); if (el) el.classList.add('flash'); });
+  const autres = changes.filter(c => c.r !== S.user.nom);
+  if (S.ouvert && changes.some(c => c.id === S.ouvert)) {
+    const c = trouver(S.ouvert);
+    if (c.r && c.r !== S.user.nom) toast(c.r + ' vient de prendre cet atelier.', true);
+    ouvrir(S.ouvert);
+  } else if (autres.length === 1) {
+    const c = autres[0];
+    toast(c.r ? c.r + ' a pris ' + c.c + ' · ' + c.a + ' (' + jourCourt(c.d) + ')' : c.c + ' · ' + c.a + ' (' + jourCourt(c.d) + ') est de nouveau libre');
+  } else if (autres.length > 1) toast('Calendrier mis à jour : ' + autres.length + ' changements');
+}
+let pollT = null;
+async function suivre() {
+  clearTimeout(pollT);
+  if (S.user && S.data && !document.hidden && !S.busy) {
+    try {
+      const j = await api('maj', { v: S.data.v });
+      if (j.same) { if (j.aujourdhui !== S.data.aujourdhui) { S.data.aujourdhui = j.aujourdhui; rendre(); } }
+      else appliquer(j, true);
+      $('live').classList.remove('off');
+    } catch (e) {
+      $('live').classList.add('off');
+      if (e.auth) { deconnexion(); return; }
+    }
+  }
+  pollT = setTimeout(suivre, 15000);
+}
+
+function demarrer() {
+  $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
+  const c = store.get('cache');
+  if (c && c.nom === S.user.nom) { S.data = c; S.lundi = lundiDe(F(new Date())); rendre(); }
+  charger(!!c).then(() => { pollT = setTimeout(suivre, 15000); });
+}
+
+/* ---------- Helpers créneaux ---------- */
+const CR = () => (S.data ? S.data.creneaux : []);
+const estMoi = c => c.r === S.user.nom;
+const libre = c => !c.r;
+const prenable = c => libre(c) && !c.x && c.d >= auj();
+const aCompleter = c => estMoi(c) && !c.x && c.d <= auj() && !c.s;
+function catTag(c) { return '<span class="cat" style="background:var(--' + c + ')">' + c + '</span>'; }
+function respHtml(c) {
+  if (c.x) return '<span class="resp off">Annulé</span>';
+  if (!c.r) return c.d < auj() ? '<span class="resp off">Personne</span>' : '<span class="resp vide">+ Je prends</span>';
+  if (estMoi(c)) return '<span class="resp moi">Moi</span>';
+  return '<span class="resp pris">' + esc(c.r) + '</span>';
+}
+function stHtml(c) {
+  if (c.x) return '';
+  if (c.s) return '<div class="st ' + esc(c.s.split(' ')[0]) + '">' + esc(c.s) + (c.k ? ' · 💬' : '') + '</div>';
+  if (aCompleter(c)) return '<div class="st miss">Statut à remplir</div>';
+  return '';
+}
+function groupeTitre(c) { return c.c === 'SSS' ? 'Jean Moulin · ' + c.g : c.l; }
+
+/* ---------- Rendu ---------- */
+function rendre() {
+  if (!S.data) return;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.vue));
+  const nbC = CR().filter(aCompleter).length;
+  $('nbMes').textContent = nbC; $('nbMes').classList.toggle('hidden', !nbC);
+  const lim = plusJ(auj(), 14), nbP = CR().filter(c => prenable(c) && c.d <= lim).length;
+  $('nbPv').textContent = nbP > 99 ? '99+' : nbP; $('nbPv').classList.toggle('hidden', !nbP);
+  if (S.vue === 'semaine') vueSemaine(); else if (S.vue === 'mes') vueMes(); else vuePourvoir();
+}
+
+function chipsCat(actif, fn) {
+  $('cats').innerHTML = ['Tout'].concat(CATS).map(c => '<button class="chip' + (c === actif ? ' on' : '') + '" data-c="' + c + '">' + c + '</button>').join('');
+  $('cats').querySelectorAll('.chip').forEach(b => b.onclick = () => fn(b.dataset.c));
+}
+
+function vueSemaine() {
+  $('hTitre').firstChild.textContent = 'Semaine';
+  $('hSous').textContent = S.user.nom + (S.user.admin ? ' · admin' : '');
+  $('cats').classList.remove('hidden'); $('wnav').classList.remove('hidden');
+  chipsCat(S.cat, c => { S.cat = c; store.set('cat', c); rendre(); });
+  const L = S.lundi, D = plusJ(L, 6);
+  $('wLab').innerHTML = 'Semaine ' + isoSem(L) + '<small>du ' + jourCourt(L) + ' au ' + jourCourt(D) + '</small>';
+  $('wNow').classList.toggle('hidden', L === lundiDe(auj()));
+  const filtre = c => (S.cat === 'Tout' || c.c === S.cat) && c.d >= L && c.d <= D;
+  const crs = CR().filter(filtre), evs = S.data.evenements.filter(filtre);
+  const jours = [...new Set(crs.map(c => c.d).concat(evs.map(e => e.d)))].sort();
+  if (!jours.length) { $('main').innerHTML = '<div class="empty">Rien de programmé cette semaine' + (S.cat !== 'Tout' ? ' en ' + S.cat : '') + '.</div>'; return; }
+  let h = '<div class="legend"><span><i style="background:var(--redbg);border:1.5px dashed #f0a8a0"></i>à pourvoir</span><span><i style="background:var(--navy)"></i>moi</span><span><i style="background:var(--greenbg)"></i>pris</span></div>';
+  jours.forEach(d => {
+    h += '<div class="day">' + jourLong(d) + (d === auj() ? '<span class="tod">AUJOURD\'HUI</span>' : '') + '</div>';
+    evs.filter(e => e.d === d).forEach(e => { h += '<div class="ev ' + e.ty + '">' + catTag(e.c) + '<div><b>' + esc(e.ty) + '</b><br>' + esc(e.t) + '</div></div>'; });
+    const parGroupe = {};
+    crs.filter(c => c.d === d).forEach(c => { const k = c.c + '|' + groupeTitre(c) + '|' + c.h; (parGroupe[k] = parGroupe[k] || []).push(c); });
+    Object.keys(parGroupe).sort((a, b) => CATS.indexOf(a.split('|')[0]) - CATS.indexOf(b.split('|')[0]) || a.localeCompare(b)).forEach(k => {
+      const l = parGroupe[k], c0 = l[0], vides = l.filter(c => !c.r && !c.x).length;
+      h += '<div class="card"><div class="ch">' + catTag(c0.c) + '<span class="t">' + esc(groupeTitre(c0)) + '</span><span class="h">' + esc(c0.h) + '</span>'
+        + (c0.x ? '' : '<span class="cnt' + (vides ? '' : ' ok') + '">' + (vides ? vides + ' à pourvoir' : '✓ complet') + '</span>') + '</div>';
+      l.forEach(c => { h += ligne(c, false); });
+      h += '</div>';
+    });
+  });
+  $('main').innerHTML = h; lier();
+}
+
+function ligne(c, avecDate) {
+  return '<button class="row' + (c.x ? ' annul' : '') + '" data-id="' + esc(c.id) + '"><div class="at"><div class="a">'
+    + (avecDate ? catTag(c.c) + ' ' + esc(groupeTitre(c)) + (c.h ? ' · ' + esc(c.h) : '') + ' · ' : '') + esc(c.a) + '</div><div class="th">' + esc(c.t || '—') + '</div>'
+    + stHtml(c) + '</div>' + respHtml(c) + '</button>';
+}
+
+function listeParDate(l, avecDateTitre) {
+  let h = '', der = '';
+  l.forEach(c => {
+    if (c.d !== der) { der = c.d; h += '<div class="day">' + jourLong(c.d) + (c.d === auj() ? '<span class="tod">AUJOURD\'HUI</span>' : '') + '</div><div class="card">'; }
+    h += ligne(c, true);
+    const suiv = l[l.indexOf(c) + 1];
+    if (!suiv || suiv.d !== c.d) h += '</div>';
+  });
+  return h;
+}
+const tri = (a, b) => a.d.localeCompare(b.d) || CATS.indexOf(a.c) - CATS.indexOf(b.c) || groupeTitre(a).localeCompare(groupeTitre(b)) || a.id.localeCompare(b.id, 'fr', { numeric: true });
+
+function vueMes() {
+  $('hTitre').firstChild.textContent = 'Mes séances';
+  $('hSous').textContent = S.user.nom;
+  $('cats').classList.add('hidden'); $('wnav').classList.add('hidden');
+  const mes = CR().filter(estMoi).sort(tri);
+  const todo = mes.filter(aCompleter), avenir = mes.filter(c => c.d >= auj() && !c.x), passees = mes.filter(c => c.d < auj() && c.s).reverse().slice(0, 15);
+  let h = '';
+  const abs = (S.data.absences || []).filter(a => a.n === S.user.nom && a.au >= auj());
+  abs.forEach(a => { h += '<div class="info">🚫 Absence déclarée du ' + jourCourt(a.du) + ' au ' + jourCourt(a.au) + (a.m ? ' · ' + esc(a.m) : '') + '</div>'; });
+  if (todo.length) h += '<div class="sec">À compléter <span class="badge">' + todo.length + '</span></div><div class="info">Après la séance : touche l\'atelier, choisis Fait / Modifié / Pas fait et ajoute une remarque.</div>' + listeParDate(todo);
+  h += '<div class="sec">À venir · ' + avenir.length + '</div>';
+  h += avenir.length ? listeParDate(avenir) : '<div class="empty">Aucun atelier à venir.<br>Va dans « À pourvoir » pour te positionner.</div>';
+  if (passees.length) h += '<div class="sec">Dernières séances faites</div>' + listeParDate(passees.reverse());
+  $('main').innerHTML = h; lier();
+}
+
+function vuePourvoir() {
+  $('hTitre').firstChild.textContent = 'À pourvoir';
+  $('hSous').textContent = '4 prochaines semaines';
+  $('cats').classList.remove('hidden'); $('wnav').classList.add('hidden');
+  chipsCat(S.catPv, c => { S.catPv = c; rendre(); });
+  const lim = plusJ(auj(), 28);
+  const l = CR().filter(c => prenable(c) && c.d <= lim && (S.catPv === 'Tout' || c.c === S.catPv)).sort(tri);
+  $('main').innerHTML = l.length ? '<div class="info">Touche « + Je prends » pour te positionner. Ton prénom s\'écrit directement dans le calendrier.</div>' + listeParDate(l)
+    : '<div class="empty">🎉 Tous les ateliers des 4 prochaines semaines ont un responsable.</div>';
+  lier();
+}
+
+function lier() {
+  $('main').querySelectorAll('.row').forEach(b => b.onclick = () => ouvrir(b.dataset.id));
+}
+
+/* ---------- Détail d'un créneau ---------- */
+function trouver(id) { return CR().find(c => c.id === id); }
+function fermer() { $('ov').classList.add('hidden'); S.ouvert = null; }
+$('ov').onclick = e => { if (e.target === $('ov')) fermer(); };
+
+async function ouvrir(id) {
+  const c = trouver(id); if (!c) return;
+  S.ouvert = id;
+  const passe = c.d < auj(), admin = S.user.admin;
+  let h = '<div class="grab"></div>' + catTag(c.c) + '<h2>' + esc(c.a) + ' · ' + esc(c.t || '—') + '</h2>'
+    + '<div class="meta">' + jourLong(c.d) + ' · ' + esc(groupeTitre(c)) + (c.h ? ' · ' + esc(c.h) : '') + '<br>Responsable : <b>' + esc(c.r || 'personne') + '</b></div>';
+  h += '<div class="cont" id="dCont"><div class="spin d"></div></div>';
+  if (c.x) h += '<div class="info">Séance annulée.</div>';
+  else {
+    if (prenable(c)) h += '<button class="btn p" id="aPrendre">✋ Je prends cet atelier</button>';
+    if (estMoi(c) && !passe) h += '<button class="btn r" id="aLiberer">Me retirer de cet atelier</button>';
+    if (admin) {
+      h += '<label class="l">Admin · mettre un encadrant</label><select id="aPour"><option value="">— choisir —</option>'
+        + S.data.encadrants.map(n => '<option' + (n === c.r ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>'
+        + '<button class="btn g" id="aMettre">Enregistrer le responsable</button>'
+        + (c.r && !estMoi(c) ? '<button class="btn r" id="aVider">Vider la case</button>' : '');
+    }
+    if ((estMoi(c) || (admin && c.r)) && c.d <= auj()) {
+      h += '<label class="l">Après la séance</label><div class="seg" id="aSeg">' + ['Fait', 'Modifié', 'Pas fait'].map(s =>
+        '<button data-s="' + s + '" class="' + s.split(' ')[0] + (c.s === s ? ' on' : '') + '">' + s + '</button>').join('') + '</div>'
+        + '<textarea id="aRem" placeholder="Remarque : ce qui a marché, ce qui a été adapté, problème…">' + esc(c.k) + '</textarea>'
+        + '<button class="btn p" id="aSt">Enregistrer</button>';
+    } else if (estMoi(c)) {
+      h += '<div class="info">Le statut et la remarque se remplissent après la séance, à partir du ' + jourCourt(c.d) + '.</div>';
+    }
+  }
+  h += '<button class="btn g" id="aFermer">Fermer</button>';
+  $('sheet').innerHTML = h; $('ov').classList.remove('hidden'); $('sheet').scrollTop = 0;
+  $('aFermer').onclick = fermer;
+  if ($('aPrendre')) $('aPrendre').onclick = () => prendre(c);
+  if ($('aLiberer')) $('aLiberer').onclick = () => action(c, 'liberer', {}, 'Tu es retiré de cet atelier.', '');
+  if ($('aMettre')) $('aMettre').onclick = () => { const p = $('aPour').value; if (!p) return toast('Choisis un prénom.', true); action(c, 'prendre', { pour: p }, p + ' est responsable.', p); };
+  if ($('aVider')) $('aVider').onclick = () => { if (confirm('Vider la case de ' + c.r + ' ?')) action(c, 'liberer', {}, 'Case vidée.', ''); };
+  if ($('aSeg')) $('aSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const on = b.classList.contains('on');
+    $('aSeg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    if (!on) b.classList.add('on');
+  });
+  if ($('aSt')) $('aSt').onclick = () => {
+    const sel = $('aSeg').querySelector('.on'), st = sel ? sel.dataset.s : '', rem = $('aRem').value.trim();
+    if (!st) return toast('Choisis Fait, Modifié ou Pas fait.', true);
+    if (st !== 'Fait' && !rem) return toast('Ajoute une remarque : qu\'est-ce qui a changé ?', true);
+    action(c, 'statut', { statut: st, remarque: rem }, 'Enregistré, merci !', null, { s: st, k: rem });
+  };
+  try {
+    const j = await api('seance', { id });
+    if (!$('dCont')) return;
+    $('dCont').innerHTML = (j.objectif ? '<span class="lbl">Objectif</span>' + esc(j.objectif) + '<br><br>' : '')
+      + '<span class="lbl">Contenu de la séance</span>' + (esc(j.contenu) || '<i>Pas encore de contenu détaillé.</i>');
+  } catch (e) { if ($('dCont')) $('dCont').textContent = e.message; }
+}
+
+function prendre(c) {
+  const moi = S.user.nom, alertes = [];
+  const hc = heures(c.h);
+  CR().filter(x => estMoi(x) && x.d === c.d && x.id !== c.id && !x.x).forEach(x => {
+    const hx = heures(x.h);
+    if (hc && hx && hc[0] < hx[1] && hx[0] < hc[1] && (x.l !== c.l || x.c !== c.c)) alertes.push('Tu es déjà sur ' + x.c + ' ' + groupeTitre(x) + ' (' + x.h + ') ce jour-là.');
+  });
+  (S.data.absences || []).filter(a => a.n === moi && a.du <= c.d && a.au >= c.d).forEach(a => alertes.push('Tu as déclaré une absence ce jour-là' + (a.m ? ' (' + a.m + ')' : '') + '.'));
+  if (alertes.length && !confirm('⚠ ' + alertes.join('\n') + '\n\nTe positionner quand même ?')) return;
+  action(c, 'prendre', {}, 'C\'est noté : tu as ' + c.a + ' (' + c.c + ').', moi);
+}
+
+async function action(c, act, extra, ok, nouveauResp, maj) {
+  if (S.busy) return; S.busy = true;
+  document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = true);
+  try {
+    const j = await api(act, Object.assign({ id: c.id }, extra));
+    if (act === 'statut') Object.assign(c, maj);
+    else c.r = act === 'prendre' ? (j.r || nouveauResp) : '';
+    store.set('cache', S.data);
+    fermer(); rendre(); toast(ok);
+    S.busy = false; suivre();
+  } catch (e) {
+    if (e.auth) { toast(e.message, true); deconnexion(); }
+    else { toast(e.message, true); charger(true); document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = false); }
+  }
+  S.busy = false;
+}
+
+/* ---------- Profil ---------- */
+$('bProfil').onclick = () => {
+  S.ouvert = null;
+  $('sheet').innerHTML = '<div class="grab"></div><h2>' + esc(S.user.nom) + '</h2><div class="meta">' + (S.user.admin ? 'Admin · accès complet aux créneaux' : 'Encadrant')
+    + '</div><div class="prof"><b>Ce que tu peux faire ici</b><br>• te positionner sur un atelier libre<br>• te retirer d\'un de tes ateliers à venir<br>• remplir statut et remarque après tes séances<br><br>'
+    + 'Les séances (thèmes, contenus) se modifient seulement par Cédric et Mariane, dans le fichier.<br><br>Absence : à déclarer dans l\'onglet Absences du fichier, ou à Cédric.</div>'
+    + (S.user.admin ? '<button class="btn p" id="pCodes">🔑 Codes des encadrants</button>' : '')
+    + '<button class="btn r" id="pOut">Se déconnecter</button><button class="btn g" onclick="fermer()">Fermer</button>';
+  $('ov').classList.remove('hidden'); $('pOut').onclick = deconnexion;
+  if ($('pCodes')) $('pCodes').onclick = codes;
+};
+
+/* ---------- Admin : codes ---------- */
+async function codes() {
+  $('sheet').innerHTML = '<div class="grab"></div><h2>Codes des encadrants</h2><div class="meta">Envoie à chacun SON code en message privé.</div><div id="cList"><div class="spin d"></div></div><button class="btn g" onclick="fermer()">Fermer</button>';
+  try {
+    const j = await api('codes');
+    $('cList').innerHTML = '<div class="card">' + j.codes.map(x => '<div class="row" style="cursor:default"><div class="at"><div class="th">' + esc(x.n) + (x.admin ? ' <span class="a">· admin</span>' : '')
+      + '</div></div><b style="font:800 18px monospace;letter-spacing:2px" id="c_' + esc(x.n) + '">' + esc(x.c) + '</b><button class="resp off" data-n="' + esc(x.n) + '">Nouveau</button></div>').join('') + '</div>'
+      + '<div class="info">« Nouveau » : l\'ancien code ne marche plus (code perdu ou donné à quelqu\'un d\'autre). Nouvel encadrant : ajoute son prénom dans l\'onglet Encadrants du fichier, son code apparaît ici.</div>';
+    $('cList').querySelectorAll('button[data-n]').forEach(b => b.onclick = async () => {
+      const n = b.dataset.n;
+      if (!confirm('Nouveau code pour ' + n + ' ? L\'ancien ne marchera plus.')) return;
+      try { const r = await api('nouveauCode', { pour: n }); document.getElementById('c_' + n).textContent = r.c; toast('Nouveau code pour ' + n + ' : ' + r.c);
+        if (n === S.user.nom) { S.user.code = r.c; store.set('user', S.user); } }
+      catch (e) { toast(e.message, true); }
+    });
+  } catch (e) { $('cList').textContent = e.message; }
+}
+
+/* ---------- Navigation ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { S.vue = b.dataset.v; window.scrollTo(0, 0); rendre(); });
+$('wPrev').onclick = () => { S.lundi = plusJ(S.lundi, -7); rendre(); window.scrollTo(0, 0); };
+$('wNext').onclick = () => { S.lundi = plusJ(S.lundi, 7); rendre(); window.scrollTo(0, 0); };
+$('wNow').onclick = () => { S.lundi = lundiDe(auj()); rendre(); };
+$('bRefresh').onclick = () => { toast('Mise à jour…'); charger(); };
+let tx = null;
+$('main').addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+$('main').addEventListener('touchend', e => {
+  if (S.vue !== 'semaine' || tx == null) return;
+  const dx = e.changedTouches[0].clientX - tx; tx = null;
+  if (Math.abs(dx) > 90) (dx < 0 ? $('wNext') : $('wPrev')).click();
+}, { passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.user && S.data) suivre(); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (S.user) demarrer(); else ecranLogin();
+</script>
+</body>
+</html>
