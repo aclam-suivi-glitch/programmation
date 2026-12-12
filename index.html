@@ -379,7 +379,7 @@ function vueSemaine() {
       + opt('', 'Tout le monde (' + actifs.length + ' ateliers)')
       + opt('__libre', '🟥 À pourvoir (' + libres + ')')
       + noms.map(n => opt(n, n + ' · ' + (nb[n] || 0) + (nb[n] ? ' atelier' + (nb[n] > 1 ? 's' : '') : ' — positionné nulle part'))).join('')
-      + '</select></div>';
+      + '</select><button class="resp off" id="bPdf" style="min-width:auto;padding:9px 11px">📄 PDF</button></div>';
     if (S.qui) {
       crs = S.qui === '__libre' ? tous.filter(c => !c.r && !c.x) : tous.filter(c => c.r === S.qui);
       evs = [];
@@ -410,6 +410,7 @@ function vueSemaine() {
   }
   $('main').innerHTML = h; lier();
   if ($('selQui')) $('selQui').onchange = () => { S.qui = $('selQui').value; rendre(); };
+  if ($('bPdf')) $('bPdf').onclick = () => pdfSemaine(crs, evs, L, D);
 }
 
 /* Sous la semaine en cours : mes prochaines séances (3 semaines), toutes catégories */
@@ -576,6 +577,115 @@ async function action(c, act, extra, ok, nouveauResp, maj) {
     else { toast(e.message, true); charger(true); document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = false); }
   }
   S.busy = false;
+}
+
+/* ---------- Admin : PDF récap de la semaine ---------- */
+let pdfLibP = null;
+function chargerPdfLib() {
+  if (window.PDFLib) return Promise.resolve();
+  if (!pdfLibP) pdfLibP = new Promise((ok, ko) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+    sc.onload = ok; sc.onerror = () => { pdfLibP = null; ko(new Error('Impossible de charger l\'outil PDF (connexion ?).')); };
+    document.head.appendChild(sc);
+  });
+  return pdfLibP;
+}
+// Les polices standard du PDF ne connaissent que le latin : on remplace le reste
+const pdfTxt = t => String(t == null ? '' : t).replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2013/g, '-').replace(/\u2026/g, '...')
+  .replace(/[\u00A0\u202F]/g, ' ').replace(/×/g, 'x').replace(/[^\x20-\x7E\u00A0-\u00FF\u0152\u0153\u2014\u20AC]/g, '');
+async function pdfSemaine(crs, evs, L, D) {
+  const b = $('bPdf'); b.disabled = true; b.textContent = '⏳';
+  try {
+    await chargerPdfLib();
+    const { PDFDocument, StandardFonts, rgb } = PDFLib;
+    const doc = await PDFDocument.create();
+    const fR = await doc.embedFont(StandardFonts.Helvetica), fB = await doc.embedFont(StandardFonts.HelveticaBold);
+    const hex = h => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+    const NAVY = hex('#16286e'), OR = hex('#e68a1f'), RED = hex('#c62f22'), MUT = hex('#5f6676'), LINE = hex('#dfe3ec'), TXT = hex('#1b2230');
+    const CC = { U10: '#4f9a3c', U12: '#2f7f8c', U14: '#2f67d0', U16: '#d9761a', SSS: '#7b62c4' };
+    const W = 595, H = 842, M = 36;
+    let pg, y;
+    const titre = 'Semaine ' + isoSem(L) + ' · du ' + P(L).getDate() + ' ' + MOIS[P(L).getMonth()] + ' au ' + P(D).getDate() + ' ' + MOIS[P(D).getMonth()] + ' ' + P(D).getFullYear();
+    const sous = (S.qui === '__libre' ? 'Ateliers à pourvoir' : S.qui ? 'Planning de ' + S.qui : 'Tous les encadrants') + ' · ' + (S.cat === 'Tout' ? 'toutes catégories' : S.cat);
+    const wrap = (t, f, sz, w) => { const out = []; let cur = ''; pdfTxt(t).split(/\s+/).forEach(m => { const e = cur ? cur + ' ' + m : m; if (f.widthOfTextAtSize(e, sz) <= w) cur = e; else { if (cur) out.push(cur); cur = m; } }); if (cur) out.push(cur); return out.length ? out : ['']; };
+    const txt = (t, x, yy, f, sz, col) => pg.drawText(pdfTxt(t), { x, y: yy, font: f, size: sz, color: col || TXT });
+    const nouvellePage = premier => {
+      pg = doc.addPage([W, H]);
+      if (premier) {
+        pg.drawRectangle({ x: 0, y: H - 96, width: W, height: 96, color: NAVY });
+        txt('PROGRAMMATION JEUNES · ACLAM', M, H - 32, fB, 9, OR);
+        txt(titre, M, H - 58, fB, 18, rgb(1, 1, 1));
+        txt(sous, M, H - 78, fR, 10.5, hex('#dfe4f5'));
+        y = H - 116;
+      } else {
+        txt('ACLAM · ' + titre, M, H - 28, fB, 9, NAVY);
+        pg.drawLine({ start: { x: M, y: H - 34 }, end: { x: W - M, y: H - 34 }, thickness: 1, color: LINE });
+        y = H - 52;
+      }
+    };
+    const place = h => { if (y - h < M + 18) nouvellePage(false); };
+    nouvellePage(true);
+    // Résumé
+    const act = crs.filter(c => !c.x), lib = act.filter(c => !c.r).length, nb = {};
+    act.forEach(c => { if (c.r) nb[c.r] = (nb[c.r] || 0) + 1; });
+    pg.drawRectangle({ x: M, y: y - 46, width: W - 2 * M, height: 46, color: hex('#f2f4f9') });
+    if (S.qui) txt(act.length + ' atelier' + (act.length > 1 ? 's' : '') + (S.qui === '__libre' ? ' sans responsable' : ' cette semaine'), M + 12, y - 18, fB, 11, S.qui === '__libre' ? RED : TXT);
+    else {
+      txt(act.length + ' ateliers · ' + (act.length - lib) + ' pourvus · ', M + 12, y - 18, fB, 11);
+      txt(lib + ' à pourvoir', M + 12 + fB.widthOfTextAtSize(pdfTxt(act.length + ' ateliers · ' + (act.length - lib) + ' pourvus · '), 11), y - 18, fB, 11, lib ? RED : hex('#1f8a55'));
+    }
+    const rec = Object.keys(nb).sort((a, b) => nb[b] - nb[a]).map(n => n + ' ' + nb[n]).join(' · ') || 'Personne n\'est encore positionné';
+    txt(wrap(rec, fR, 9.5, W - 2 * M - 24)[0], M + 12, y - 35, fR, 9.5, MUT);
+    y -= 62;
+    // Colonnes : atelier | thème | responsable
+    const cA = M + 10, cT = M + 120, cR = W - M - 110, wT = cR - cT - 10;
+    const jours = [...new Set(crs.map(c => c.d).concat(evs.map(e => e.d)))].sort();
+    if (!jours.length) txt('Aucun atelier pour cette sélection.', M, y, fR, 11, MUT);
+    jours.forEach(d => {
+      place(60);
+      txt(jourLong(d), M, y - 14, fB, 13, NAVY); y -= 24;
+      evs.filter(e => e.d === d).forEach(e => { place(18); txt(e.ty.toUpperCase() + ' · ' + e.c + ' · ' + e.t, M + 4, y - 11, fB, 9.5, e.ty === 'Annulée' ? RED : MUT); y -= 17; });
+      const grp = {};
+      crs.filter(c => c.d === d).forEach(c => { const k = c.c + '|' + groupeTitre(c) + '|' + c.h; (grp[k] = grp[k] || []).push(c); });
+      Object.keys(grp).sort((a, b) => CATS.indexOf(a.split('|')[0]) - CATS.indexOf(b.split('|')[0]) || a.localeCompare(b)).forEach(k => {
+        const l = grp[k].sort(tri), c0 = l[0];
+        place(40);
+        pg.drawRectangle({ x: M, y: y - 20, width: W - 2 * M, height: 20, color: hex('#eef1f8') });
+        pg.drawRectangle({ x: M, y: y - 20, width: 34, height: 20, color: hex(CC[c0.c] || '#555555') });
+        txt(c0.c, M + 6, y - 14, fB, 9.5, rgb(1, 1, 1));
+        txt(groupeTitre(c0) + (c0.h ? '  ·  ' + c0.h : ''), M + 44, y - 14, fB, 10);
+        y -= 20;
+        l.forEach(c => {
+          const lt = wrap(c.t || '—', fR, 9.5, wT).slice(0, 3), h = Math.max(18, 6 + lt.length * 12);
+          place(h);
+          txt(c.a, cA, y - 12, fB, 9, MUT);
+          lt.forEach((ln, i) => txt(ln, cT, y - 12 - i * 12, fR, 9.5, c.x ? MUT : TXT));
+          if (c.x) txt('Annulé', cR, y - 12, fB, 9.5, MUT);
+          else if (c.r) txt(c.r, cR, y - 12, fB, 10, NAVY);
+          else txt('À POURVOIR', cR, y - 12, fB, 9.5, RED);
+          y -= h;
+          pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: LINE });
+        });
+        y -= 8;
+      });
+    });
+    // Pieds de page
+    const pages = doc.getPages(), now = new Date();
+    pages.forEach((p, i) => p.drawText(pdfTxt('Généré le ' + now.getDate() + ' ' + MOIS[now.getMonth()] + ' ' + now.getFullYear() + ' depuis l\'appli Programmation ACLAM · page ' + (i + 1) + '/' + pages.length),
+      { x: M, y: 20, font: fR, size: 8, color: MUT }));
+    const bytes = await doc.save();
+    const nom = 'ACLAM_semaine_' + isoSem(L) + (S.cat !== 'Tout' ? '_' + S.cat : '') + (S.qui && S.qui !== '__libre' ? '_' + S.qui : S.qui ? '_a_pourvoir' : '') + '.pdf';
+    const fic = new File([bytes], nom.replace(/[^A-Za-z0-9_.-]/g, ''), { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [fic] })) {
+      try { await navigator.share({ files: [fic], title: 'Programmation ACLAM · semaine ' + isoSem(L) }); }
+      catch (e) { if (e.name !== 'AbortError') throw e; }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(fic); a.download = fic.name; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    }
+  } catch (e) { toast(e.message || 'Erreur PDF', true); }
+  b.disabled = false; b.textContent = '📄 PDF';
 }
 
 /* ---------- Admin : disciplines par encadrant ---------- */
