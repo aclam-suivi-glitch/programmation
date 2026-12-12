@@ -118,6 +118,16 @@ label.l{display:block;font-size:12px;font-weight:800;color:var(--mut);text-trans
 .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4cd37a;margin-left:6px;vertical-align:middle;box-shadow:0 0 0 0 rgba(76,211,122,.6);animation:pl 2s infinite}
 .live.off{background:#aab;animation:none}
 @keyframes pl{70%{box-shadow:0 0 0 7px rgba(76,211,122,0)}}
+.mx{overflow-x:auto;background:#fff;border-radius:14px;margin:8px 0}
+.mx table{border-collapse:collapse;font-size:12px;min-width:100%}
+.mx th,.mx td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.mx th{font-size:11px;color:var(--mut);font-weight:700;position:sticky;top:0;background:#fff}
+.mx td.n,.mx th.n{text-align:left;font-weight:700;position:sticky;left:0;background:#fff;z-index:1}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+.bar .lb{width:112px;flex:0 0 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .tr{flex:1;height:12px;background:#eef0f3;border-radius:6px;overflow:hidden}
+.bar .tr i{display:block;height:100%;border-radius:6px}
+.bar b{width:26px;text-align:right}
 .prof{background:#fff;border-radius:14px;padding:16px;margin-top:10px}
 </style>
 </head>
@@ -156,6 +166,7 @@ label.l{display:block;font-size:12px;font-weight:800;color:var(--mut);text-trans
     <button data-v="semaine" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Accueil</button>
     <button data-v="mes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h9"/></svg>Mes séances<span class="nb hidden" id="nbMes"></span></button>
     <button data-v="pourvoir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>À pourvoir<span class="nb hidden" id="nbPv"></span></button>
+    <button data-v="stats" id="navStats" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Admin</button>
   </nav>
 </section>
 
@@ -326,7 +337,9 @@ function rendre() {
   $('nbMes').textContent = nbC; $('nbMes').classList.toggle('hidden', !nbC);
   const lim = plusJ(auj(), 14), nbP = CR().filter(c => prenable(c) && c.d <= lim).length;
   $('nbPv').textContent = nbP > 99 ? '99+' : nbP; $('nbPv').classList.toggle('hidden', !nbP);
-  if (S.vue === 'semaine') vueSemaine(); else if (S.vue === 'mes') vueMes(); else vuePourvoir();
+  $('navStats').classList.toggle('hidden', !S.user.admin);
+  if (S.vue === 'stats' && !S.user.admin) S.vue = 'semaine';
+  if (S.vue === 'semaine') vueSemaine(); else if (S.vue === 'mes') vueMes(); else if (S.vue === 'stats') vueStats(); else vuePourvoir();
 }
 
 function chipsCat(actif, fn) {
@@ -535,6 +548,126 @@ async function action(c, act, extra, ok, nouveauResp, maj) {
     else { toast(e.message, true); charger(true); document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = false); }
   }
   S.busy = false;
+}
+
+/* ---------- Admin : disciplines par encadrant ---------- */
+const DISC = [ // ordre = priorité de détection ; [nom, famille, mots-clés]
+  ['Tests', 'Autre', ['prise de perf', 'test', 'vma']],
+  ['Événement', 'Autre', ['goûter', 'gouter', 'noël', 'fête', 'animation']],
+  ['Motricité / jeux', 'Autre', ['gymnique']],
+  ['Multi (sauts + lancers)', 'Autre', []],
+  ['Relais', 'Courses', ['relais', 'témoin']],
+  ['Haies', 'Courses', ['haie']],
+  ['Perche', 'Sauts', ['perche']],
+  ['Triple saut', 'Sauts', ['triple']],
+  ['Hauteur', 'Sauts', ['hauteur', 'fosbury', 'ciseaux']],
+  ['Longueur', 'Sauts', ['longueur', 'long jump']],
+  ['Poids', 'Lancers', ['poids']],
+  ['Disque', 'Lancers', ['disque', 'anneau']],
+  ['Javelot', 'Lancers', ['javelot', 'vortex']],
+  ['Marteau', 'Lancers', ['marteau']],
+  ['Marche', 'Courses', ['marche']],
+  ['Demi-fond', 'Courses', ['demi-fond', 'endurance', 'côte', 'allure', '1000m', 'footing']],
+  ['Sprint', 'Courses', ['sprint', 'vitesse', 'départ', 'accélér', 'réaction', 'lièvre']],
+  ['Lancers (multi)', 'Lancers', ['lancer', ' mb', 'médecine', 'ballon']],
+  ['Sauts (multi)', 'Sauts', ['saut', 'bond', 'impulsion', 'rivière', 'marelle']],
+  ['Motricité / jeux', 'Autre', ['gym', 'tapis', 'gainage', 'jeu', 'épervier', 'béret', 'déménageur', 'gagne terrain', 'pousse']],
+];
+const FAM_COL = { Courses: '#2f67d0', Sauts: '#1f8a55', Lancers: '#d9761a', Autre: '#7b62c4', 'Échauffement / fin': '#8d9399' };
+function discipline(c) {
+  if (/^(Échauffement|Fin de séance)/i.test(c.a) || /^(Échauffement|Bilan)/i.test(c.t)) return ['Échauffement / fin', 'Échauffement / fin'];
+  const t = ' ' + (c.t || '').toLowerCase() + ' ';
+  if (/saut/.test(t) && /lancer/.test(t)) return ['Multi (sauts + lancers)', 'Autre'];
+  for (const [nom, fam, mots] of DISC) if (mots.some(m => t.includes(m))) return [nom, fam];
+  return ['Non classé', 'Autre'];
+}
+const ONGLET_STATS = () => '<div class="seg" id="stTab"><button data-t="disc" class="' + (S.stTab !== 'cnx' ? 'on Fait' : '') + '">📊 Disciplines</button><button data-t="cnx" class="' + (S.stTab === 'cnx' ? 'on Fait' : '') + '">🔑 Connexions</button></div>';
+function lierOnglet() { $('stTab').querySelectorAll('button').forEach(b => b.onclick = () => { S.stTab = b.dataset.t; window.scrollTo(0, 0); rendre(); }); }
+function ilYa(iso) {
+  if (!iso) return '';
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 2) return 'à l\'instant'; if (m < 60) return 'il y a ' + m + ' min';
+  const h = Math.round(m / 60); if (h < 24) return 'il y a ' + h + ' h';
+  const j = Math.round(h / 24); return 'il y a ' + j + ' jour' + (j > 1 ? 's' : '');
+}
+const dateFr = iso => { const d = new Date(iso); return d.getDate() + ' ' + MCOURT[d.getMonth()] + ' à ' + d.getHours() + 'h' + String(d.getMinutes()).padStart(2, '0'); };
+const ACT = { prendre: 's\'est positionné', liberer: 's\'est retiré', statut: 'a fait un retour', absence: 'a déclaré une absence', supprAbsence: 'a annulé une absence' };
+async function vueConnexions() {
+  $('hTitre').firstChild.textContent = 'Connexions';
+  $('hSous').textContent = 'Admin · qui utilise l\'appli';
+  $('cats').classList.add('hidden'); $('wnav').classList.add('hidden');
+  $('main').innerHTML = ONGLET_STATS() + '<div style="padding:40px"><div class="spin d"></div></div>'; lierOnglet();
+  let j;
+  try { j = await api('usage'); } catch (e) { $('main').innerHTML = ONGLET_STATS() + '<div class="empty">' + esc(e.message) + '</div>'; lierOnglet(); return; }
+  if (S.vue !== 'stats' || S.stTab !== 'cnx') return;
+  const u = j.usage.sort((a, b) => (!!b.first - !!a.first) * -1 || (b.last || '').localeCompare(a.last || ''));
+  const jamais = u.filter(x => !x.first), actifs = u.filter(x => x.first);
+  const sem = actifs.filter(x => Date.now() - new Date(x.last) < 7 * 864e5).length;
+  let h = ONGLET_STATS()
+    + '<div style="display:flex;gap:8px;margin:6px 0 4px">'
+    + [[actifs.length + ' / ' + u.length, 'se sont connectés', 'var(--green)'], [sem, 'actifs cette semaine', 'var(--navy)'], [jamais.length, 'jamais connectés', 'var(--red)']]
+      .map(([v, l, c]) => '<div class="card" style="flex:1;margin:0;padding:10px 8px;text-align:center"><div style="font-size:22px;font-weight:800;color:' + c + '">' + v + '</div><div style="font-size:11px;color:var(--mut)">' + l + '</div></div>').join('') + '</div>';
+  if (jamais.length) h += '<div class="sec">Jamais connectés <span class="badge">' + jamais.length + '</span></div><div class="card">'
+    + jamais.map(x => '<div class="row" style="cursor:default"><div class="at"><div class="th">' + esc(x.n) + (x.admin ? ' <span class="a">· admin</span>' : '') + '</div><div class="a">'
+      + (x.code ? 'Code créé, pas encore utilisé' : 'Pas encore de code') + '</div></div><span class="resp vide" style="border-style:solid">À relancer</span></div>').join('') + '</div>';
+  if (actifs.length) h += '<div class="sec">Ont utilisé leur code</div><div class="card">'
+    + actifs.map(x => '<div class="row" style="cursor:default;align-items:flex-start"><div class="at"><div class="th">' + esc(x.n) + (x.admin ? ' <span class="a">· admin</span>' : '') + '</div>'
+      + '<div class="a" style="font-weight:500">Dernière activité : <b>' + ilYa(x.last) + '</b></div>'
+      + '<div class="a" style="font-weight:500">1re connexion : ' + dateFr(x.first) + ' · ' + (x.logins || 0) + ' connexion' + ((x.logins || 0) > 1 ? 's' : '') + '</div>'
+      + (x.lastAction ? '<div class="a" style="font-weight:500">' + (x.actions || 0) + ' action' + ((x.actions || 0) > 1 ? 's' : '') + ' · dernière : ' + (ACT[x.lastAction] || x.lastAction) + ' ' + ilYa(x.lastActionAt) + '</div>' : '<div class="a" style="font-weight:500">Aucune action pour l\'instant (consulte seulement)</div>')
+      + '</div><span class="resp ' + (Date.now() - new Date(x.last) < 7 * 864e5 ? 'pris' : 'off') + '">' + (Date.now() - new Date(x.last) < 7 * 864e5 ? 'Actif' : 'Inactif') + '</span></div>').join('') + '</div>';
+  h += '<div class="info">Le suivi démarre à la mise en ligne de cette version du script. « Connexion » = la personne a tapé son code ; l\'appli reste ensuite connectée sur son téléphone, donc la « dernière activité » compte chaque ouverture de l\'appli (à 5 min près).</div>';
+  $('main').innerHTML = h; lierOnglet();
+}
+function vueStats() {
+  if (S.stTab === 'cnx') return vueConnexions();
+  $('hTitre').firstChild.textContent = 'Stats disciplines';
+  $('hSous').textContent = 'Admin · qui fait quoi';
+  $('cats').classList.remove('hidden'); $('wnav').classList.add('hidden');
+  S.stCat = S.stCat || 'Tout'; S.stPer = S.stPer || 'passe'; S.stEch = !!S.stEch;
+  chipsCat(S.stCat, c => { S.stCat = c; rendre(); });
+  const per = { passe: ['Saison (jusqu\'à aujourd\'hui)', c => c.d <= auj()], venir: ['À venir', c => c.d > auj()], tout: ['Toute la saison', () => true], m4: ['4 dernières semaines', c => c.d <= auj() && c.d > plusJ(auj(), -28)] };
+  const l = CR().filter(c => c.r && !c.x && per[S.stPer][1](c) && (S.stCat === 'Tout' || c.c === S.stCat));
+  const tab = {}, totD = {}, totN = {}, fam = {};
+  l.forEach(c => {
+    const [d, f] = discipline(c);
+    if (!S.stEch && f === 'Échauffement / fin') return;
+    fam[d] = f; (tab[c.r] = tab[c.r] || {})[d] = (tab[c.r][d] || 0) + 1;
+    totD[d] = (totD[d] || 0) + 1; totN[c.r] = (totN[c.r] || 0) + 1;
+  });
+  const ordreFam = ['Courses', 'Sauts', 'Lancers', 'Autre', 'Échauffement / fin'];
+  const ds = Object.keys(totD).sort((a, b) => ordreFam.indexOf(fam[a]) - ordreFam.indexOf(fam[b]) || totD[b] - totD[a]);
+  const ns = Object.keys(totN).sort((a, b) => totN[b] - totN[a]);
+  let h = ONGLET_STATS() + '<div class="seg" id="stPer">' + Object.keys(per).map(k => '<button data-p="' + k + '" class="' + (S.stPer === k ? 'on Fait' : '') + '" style="font-size:12px">' + per[k][0] + '</button>').join('') + '</div>'
+    + '<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 2px 10px"><input type="checkbox" id="stEch" style="width:auto"' + (S.stEch ? ' checked' : '') + '> Compter aussi échauffements et fins de séance</label>';
+  if (!ns.length) { $('main').innerHTML = h + '<div class="empty">Aucun atelier avec responsable sur cette période.</div>'; lierStats(); return; }
+  // tableau croisé
+  const mx = Math.max(...ns.flatMap(n => ds.map(d => tab[n][d] || 0)));
+  h += '<div class="sec">Tableau croisé · ' + l.length + ' ateliers</div><div class="mx"><table><tr><th class="n">Encadrant</th>'
+    + ds.map(d => '<th style="color:' + FAM_COL[fam[d]] + '">' + esc(d) + '</th>').join('') + '<th>Total</th></tr>'
+    + ns.map(n => '<tr><td class="n">' + esc(n) + '</td>' + ds.map(d => { const v = tab[n][d] || 0; const a = v ? 0.12 + 0.6 * v / mx : 0;
+        return '<td style="background:' + (v ? 'rgba(22,40,110,' + a.toFixed(2) + ')' : '#fff') + ';color:' + (a > 0.45 ? '#fff' : (v ? 'var(--txt)' : '#c3c7d1')) + ';font-weight:' + (v ? 700 : 400) + '">' + (v || '·') + '</td>'; }).join('')
+      + '<td><b>' + totN[n] + '</b></td></tr>').join('')
+    + '<tr><td class="n">Total</td>' + ds.map(d => '<td><b>' + totD[d] + '</b></td>').join('') + '<td><b>' + l.filter(c => S.stEch || discipline(c)[1] !== 'Échauffement / fin').length + '</b></td></tr></table></div>'
+    + '<div class="legend">' + ordreFam.filter(f => ds.some(d => fam[d] === f)).map(f => '<span><i style="background:' + FAM_COL[f] + '"></i>' + f + '</span>').join('') + '</div>';
+  // fiche par encadrant
+  h += '<div class="sec">Par encadrant</div>';
+  ns.forEach(n => {
+    const lst = ds.filter(d => tab[n][d]).sort((a, b) => tab[n][b] - tab[n][a]);
+    const jamais = ['Courses', 'Sauts', 'Lancers'].filter(f => !lst.some(d => fam[d] === f));
+    h += '<div class="card" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">' + esc(n) + '</b><span class="a" style="color:var(--mut);font-size:13px">' + totN[n] + ' ateliers</span></div>'
+      + lst.map(d => '<div class="bar"><span class="lb">' + esc(d) + '</span><span class="tr"><i style="width:' + Math.round(100 * tab[n][d] / totN[n]) + '%;background:' + FAM_COL[fam[d]] + '"></i></span><b>' + tab[n][d] + '</b></div>').join('')
+      + (jamais.length ? '<div class="st miss" style="margin-top:6px">Jamais sur : ' + jamais.join(', ') + '</div>' : '') + '</div>';
+  });
+  const nc = l.filter(c => discipline(c)[0] === 'Non classé');
+  if (nc.length) h += '<div class="info">' + nc.length + ' atelier(s) « Non classé » : thème vide ou sans mot-clé reconnu (ex. « ' + esc((nc[0].t || '—').slice(0, 40)) + ' »).</div>';
+  h += '<div class="info">La discipline est déduite du thème de l\'atelier (mots-clés : poids, haies, relais, longueur…). Ateliers annulés exclus.</div>';
+  $('main').innerHTML = h; lierStats();
+}
+function lierStats() {
+  lierOnglet();
+  $('stPer').querySelectorAll('button').forEach(b => b.onclick = () => { S.stPer = b.dataset.p; rendre(); });
+  $('stEch').onchange = () => { S.stEch = $('stEch').checked; rendre(); };
 }
 
 /* ---------- Déclarer une absence ---------- */
