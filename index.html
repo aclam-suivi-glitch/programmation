@@ -312,7 +312,7 @@ function respHtml(c) {
 }
 function stHtml(c) {
   if (c.x) return '';
-  if (c.s) return '<div class="st ' + esc(c.s.split(' ')[0]) + '">' + esc(c.s) + (c.k ? ' · 💬' : '') + '</div>';
+  if (c.s) return '<div class="st ' + esc(c.s.split(' ')[0]) + '">' + esc(c.s) + (c.m ? ' · contenu changé' : '') + (c.k ? ' · 💬' : '') + '</div>';
   if (aCompleter(c)) return '<div class="st miss">Statut à remplir</div>';
   return '';
 }
@@ -456,7 +456,9 @@ async function ouvrir(id) {
     if ((estMoi(c) || (admin && c.r)) && c.d <= auj()) {
       h += '<label class="l">Après la séance</label><div class="seg" id="aSeg">' + ['Fait', 'Modifié', 'Pas fait'].map(s =>
         '<button data-s="' + s + '" class="' + s.split(' ')[0] + (c.s === s ? ' on' : '') + '">' + s + '</button>').join('') + '</div>'
-        + '<textarea id="aRem" placeholder="Remarque : ce qui a marché, ce qui a été adapté, problème…">' + esc(c.k) + '</textarea>'
+        + '<div id="aFaitBox" class="' + (c.s === 'Modifié' ? '' : 'hidden') + '"><label class="l">✏️ Ce que tu as fait à la place</label>'
+        + '<textarea id="aFait" placeholder="Ex. : relais remplacé par un jeu de réaction, haies basses à la place des hautes…"></textarea></div>'
+        + '<label class="l">Remarque</label><textarea id="aRem" placeholder="Ce qui a marché, problème, à retenir pour la prochaine fois…">' + esc(c.k) + '</textarea>'
         + '<button class="btn p" id="aSt">Enregistrer</button>';
     } else if (estMoi(c)) {
       h += '<div class="info">Le statut et la remarque se remplissent après la séance, à partir du ' + jourCourt(c.d) + '.</div>';
@@ -473,18 +475,24 @@ async function ouvrir(id) {
     const on = b.classList.contains('on');
     $('aSeg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
     if (!on) b.classList.add('on');
+    const modif = !on && b.dataset.s === 'Modifié';
+    $('aFaitBox').classList.toggle('hidden', !modif);
+    if (modif) $('aFait').focus();
   });
   if ($('aSt')) $('aSt').onclick = () => {
-    const sel = $('aSeg').querySelector('.on'), st = sel ? sel.dataset.s : '', rem = $('aRem').value.trim();
+    const sel = $('aSeg').querySelector('.on'), st = sel ? sel.dataset.s : '', rem = $('aRem').value.trim(), fait = $('aFait').value.trim();
     if (!st) return toast('Choisis Fait, Modifié ou Pas fait.', true);
-    if (st !== 'Fait' && !rem) return toast('Ajoute une remarque : qu\'est-ce qui a changé ?', true);
-    action(c, 'statut', { statut: st, remarque: rem }, 'Enregistré, merci !', null, { s: st, k: rem });
+    if (st === 'Modifié' && !fait) { $('aFait').focus(); return toast('Écris ce que tu as fait à la place.', true); }
+    if (st === 'Pas fait' && !rem) { $('aRem').focus(); return toast('Ajoute une remarque : pourquoi la séance n\'a pas eu lieu ?', true); }
+    action(c, 'statut', { statut: st, remarque: rem, fait: st === 'Modifié' ? fait : '' }, 'Enregistré, merci !', null, { s: st, k: rem, m: st === 'Modifié' ? 1 : 0 });
   };
   try {
     const j = await api('seance', { id });
     if (!$('dCont')) return;
     $('dCont').innerHTML = (j.objectif ? '<span class="lbl">Objectif</span>' + esc(j.objectif) + '<br><br>' : '')
-      + '<span class="lbl">Contenu de la séance</span>' + (esc(j.contenu) || '<i>Pas encore de contenu détaillé.</i>');
+      + '<span class="lbl">Contenu prévu</span>' + (esc(j.contenu) || '<i>Pas encore de contenu détaillé.</i>')
+      + (j.fait ? '<br><br><span class="lbl" style="color:var(--orange)">Fait à la place' + (c.r ? ' (' + esc(c.r) + ')' : '') + '</span>' + esc(j.fait) : '');
+    if ($('aFait') && !$('aFait').value) $('aFait').value = j.fait || '';
   } catch (e) { if ($('dCont')) $('dCont').textContent = e.message; }
 }
 
